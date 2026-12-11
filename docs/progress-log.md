@@ -61,4 +61,18 @@ curl -i -H 'Cookie: demo_session=week7-test-admin' \http://localhost:3000/api/v1
 - [x] บันทึกผลจริงใน docs/microservices/act-3_aka_no.md พร้อมคำอธิบายรายบุคคล
 
 ### MD Week 7 Silde-8
+
+Note : concept -> implements
+
 ##### สิ่งที่ต้องทำ
+act2
+- [x] mini-ecommerce 3 รายการชุดเดียวกัน component แสดงชื่อ รหัส และสถานะสินค้า หรือข้อความเมื่อรายการว่าง
+- [x] แสดงสินค้า 3 รายการ พร้อมรหัส ชื่อ และสถานะถูกต้อง
+- [x] ส่งรายการว่างแล้วแสดง “ไม่พบรายการ”
+- [x] มี mock contract, fixture, type/validator และ component ครบ
+
+act3
+- [x] ตรวจ success และ empty ได้ผลตามที่คาด
+- [x] ตรวจ HTTP 404, network และ invalid data แยกกัน
+- [x] invalid data ไม่ถูกแสดง และ Child ไม่โหลดข้อมูลเอง
+- [x] รัน E2E และ check; บันทึกผลจริงหรือระบุว่ายังไม่ได้ตรวจ
