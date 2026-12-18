@@ -1,8 +1,6 @@
 # 📌 ความคืบหน้าล่าสุด
 
-**อัปเดตล่าสุด:** 9/12/69
-
-ดูรายละเอียดทั้งหมดที่ [docs/progress-log.md](docs/progress-log.md)
+**ดูรายละเอียดทั้งหมดที่** [docs/progress-log.md](docs/progress-log.md)
 
 ---
 

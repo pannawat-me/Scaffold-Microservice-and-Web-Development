@@ -1,6 +1,6 @@
 # บันทึกความคืบหน้า
 
-อัปเดตล่าสุด: 11/12/69
+อัปเดตล่าสุด: 19/12/69
 
 ## สถานะตอนนี้
 
@@ -9,7 +9,7 @@
 
 ## รายละเอียดแต่ละสัปดาห์
 
-### MD Week 6 Slide-7
+### IP Slide Week-7
 - [x] บันทึก หลักฐาน การทำงานไว้ใน github ของตนเอง
 (timestamp จะต้องก่อนเวลา 10 DEC 2026, 5.00 PM)
 ##### สิ่งที่ต้องทำ
@@ -60,7 +60,7 @@ curl -i -H 'Cookie: demo_session=week7-test-admin' \http://localhost:3000/api/v1
 
 - [x] บันทึกผลจริงใน docs/microservices/act-3_aka_no.md พร้อมคำอธิบายรายบุคคล
 
-### MD Week 7 Silde-8
+### MD Silde-6
 
 Note : concept -> implements
 
@@ -76,3 +76,11 @@ act3
 - [x] ตรวจ HTTP 404, network และ invalid data แยกกัน
 - [x] invalid data ไม่ถูกแสดง และ Child ไม่โหลดข้อมูลเอง
 - [x] รัน E2E และ check; บันทึกผลจริงหรือระบุว่ายังไม่ได้ตรวจ
+
+### MD Silde-7
+
+Note : -
+
+##### สิ่งที่ต้องทำ
+
+- [ ]
