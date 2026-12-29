@@ -368,3 +368,82 @@ Action 3
 ผ่านเมื่อ: tests ที่กำหนดผ่าน กรณีถูกปฏิเสธไม่เปลี่ยนข้อมูล และอธิบายผลได้  
 
 แค่บันทึกผลจาก Action 2
+
+### IP-Slide-09
+
+Action 1
+
+โจทย์: วางแผนว่า Catalog และ Order รับผิดชอบข้อมูลอะไร และป้องกันการเข้าถึงฐานข้อมูลข้าม Service อย่างไร  
+สร้าง `docs/microservices/week9-boundary-map.md` โดยทำแผนและเกณฑ์ตรวจด้วยตนเอง
+
+Action นี้ทำตามตัวอย่างใน speaker notes ได้เลย ทั้ง Catalog Service, Order Service  
+งานนี้แค่แบ่งหน้าที่และโครงสร้างไฟล์ แยกเป็น Catalog Service (ดูแลสินค้าและราคาปัจจุบัน)   
+กับ Order Service (ดูแลคำสั่งซื้อและราคา/ชื่อ snapshot ตอนสั่ง)  
+กำหนดว่าแต่ละ Service มีโฟลเดอร์, ไฟล์ config, schema, migration, ไฟล์ SQLite  
+(catalog.sqlite กับ orders.sqlite) และ port (3101 กับ 3102) แยกกัน  
+
+Action 2
+เริ่มจากสร้างไฟล์ `microservices/services/`   แล้วเราก็สร้างไฟล์ตามแผนที่ออกแบบให้ครบทั้ง 2 โฟลเดอร์ catalog,orders
+
+หลังจากสร้างไฟล์แล้วในสไลด์ไม่มีโค๊ดให้มาในแต่ละไฟล์ แต่ให้ prompt มาแทนก็เลยให้ Antigravity IDE เจนโค๊ดมาให้  
+```bash
+Read docs/microservices/week9-boundary-map.md as the specification. Edit only
+paths inside microservices/services/catalog/** and
+microservices/services/orders/**.
+Catalog owns products and catalog.sqlite. Order owns orders, order_items,
+snapshots, and orders.sqlite. Each has its own config, Drizzle schema/config,
+SQLite client, Elysia app, entry point, and GET /health on ports 3101/3102.
+Each health route must run SELECT 1 on its own SQLite connection and report
+its own service/database name. Keep productId in Order as a plain reference;
+never import or open the other service schema/database.
+Do not edit docs/microservices/week9-boundary-map.md,
+microservices/src/**, docs/contracts/**, package files, lockfiles, or any other
+path outside those two service directories.
+Do not add business endpoints, auth, cross-service HTTP calls, dependencies,
+or deployment claims. Report every changed path and unverified behavior.
+```
+
+แล้วมันก็สรุปมาตามนี้
+
+สรุปสิ่งที่สร้างและแยกขอบเขต
+
+#### 1. Catalog Service (บริการสินค้า)
+
+| ไฟล์ | ทำอะไร |
+| --- | --- |
+| `config.ts` | ตั้งค่าพื้นฐาน: ชื่อบริการคือ “catalog” ทำงานที่พอร์ต 3101 และบอกที่อยู่ไฟล์ฐานข้อมูล |
+| `db/schema.ts` | ออกแบบตารางเก็บข้อมูล มีตารางเดียวคือ `products` (รหัส, sku, ชื่อ, ราคา, วันที่สร้าง) |
+| `db/client.ts` | ตัวเชื่อมต่อฐานข้อมูลของ Catalog เปิดระบบตรวจความเชื่อมโยงระหว่างตาราง และมีตัวเช็คว่าฐานข้อมูลพร้อมใช้ไหม |
+| `db/migrate.ts` + `drizzle.config.ts` + `drizzle/` | ชุดเครื่องมือสร้างและอัปเดตโครงตารางในฐานข้อมูล (migration) เฉพาะของ Catalog |
+| `app.ts` และ `index.ts` | ตัวเซิร์ฟเวอร์จริง มีหน้า `GET /health` ไว้ถามว่า "ยังสบายดีไหม" ถ้าฐานข้อมูลปกติตอบ 200 ถ้าเสียตอบ 503 โดยไม่เปิดเผยข้อมูลลับ |
+| `test/catalog.test.ts` | ชุดทดสอบ 5 ข้อ: เช็คค่าตั้งค่า, หน้า `/health` (ทั้งตอนปกติและตอนปิดฐานข้อมูล), migration สร้างเฉพาะตาราง `products`, และเช็คว่าโค้ดไม่ไปดึงของ Orders มาใช้ |
+
+#### 2. Order Service (บริการคำสั่งซื้อ)
+
+| ไฟล์ | ทำอะไร |
+| --- | --- |
+| `config.ts` | เหมือนกัน แต่ชื่อ “orders” พอร์ต 3102 และใช้ฐานข้อมูล `orders.sqlite` |
+| `db/schema.ts` | มี 2 ตาราง: `orders` (หัวใบสั่งซื้อ: เจ้าของ, สถานะ, วันที่) และ `order_items` (รายการในใบ: สินค้าอะไร, ชื่อสินค้า ณ ตอนซื้อ, ราคาต่อหน่วย, จำนวน) |
+| `db/client.ts` | ตัวเชื่อมต่อฐานข้อมูลของ Orders พร้อมตัวเช็คความพร้อม |
+| `db/migrate.ts` + `drizzle.config.ts` + `drizzle/` | ชุดสร้างและอัปเดตตารางของ Orders (`orders`, `order_items`) |
+| `app.ts` และ `index.ts` | เซิร์ฟเวอร์ของ Orders มีหน้า `/health` ตอบ 200 หรือ 503 แบบเดียวกับ Catalog |
+| `test/orders.test.ts` | ชุดทดสอบ 5 ข้อ แนวเดียวกับ Catalog แต่เช็คตาราง `orders` และ `order_items` |
+
+Action 3
+
+ตรวจว่า Catalog และ Order เริ่มทำงานแยกกันและใช้ฐานข้อมูลของตนเอง
+เรียก health check แล้วตรวจ response, config และ imports เพื่อดูขอบเขตข้อมูล
+บันทึกผลที่พบจริงและสิ่งที่ยังไม่ได้ตรวจใน docs/microservices/week9-checkpoint-record.md
+ดู template และตัวอย่างการกรอกใน speaker notes ของหน้าบันทึกผล
+
+ปัญหา
+เมื่อ curl -i http://localhost:3101/health  
+curl -i http://localhost:3102/health  
+มันขึ้น http 503 ซึ่งไม่ปกติ มันต้อง 200 "status":"ok"
+สาเหตุคือ powershell ที่รันอยู่ตอนนี้ถูกเปิดด้วย Bun ฝั่ง Windows
+พอเปิดไฟล์ SQLite ผ่าน path ของ WSL (\\wsl.localhost\Ubuntu\...) จะติดปัญหา file lock และขึ้น  
+`ตอนแรกรันผ่าน bash ตามสไลด์แต่พอทำตามจริงๆมัน 503`
+
+วิธีแก้  
+กด Ctrl+C หยุดทั้ง 2 โปรเซสที่รันอยู่ใน Windows PowerShell ก่อน
+เปิดเทอร์มินัล WSL Ubuntu แล้วรันใหม่จากฝั่ง Linux โดยตรง
