@@ -1,6 +1,6 @@
 # บันทึกความคืบหน้า
 
-อัปเดตล่าสุด: 23/12/69
+อัปเดตล่าสุด: 29/12/69
 
 ## สถานะตอนนี้
 
@@ -247,3 +247,124 @@ bun run check
 
 สร้าง `docs/web/week8-checkpoint-record.md` จาก `repository root`  
 บันทึก branch, environment, คำสั่ง, output จริง และผลแต่ละกรณี
+
+### IP-Slide-08
+
+#### กฎเมื่อสร้างคำสั่งซื้อ
+
+| กฎ | ผลที่ต้องเห็น |
+| --- | --- |
+| input มี `productId` และ `quantity` | ระบบใช้ชื่อและราคาจากฐานข้อมูล และใช้เจ้าของจากข้อมูลยืนยันตัวตน |
+| product ต้องมีใน products table | หากไม่พบสินค้า ระบบแจ้งว่าไม่พบ และไม่บันทึกคำสั่งซื้อ |
+| `quantity` เป็นจำนวนเต็ม 1–5 รวมปลายทั้งสอง | จำนวน 1 และ 5 ใช้ได้; 0, 6, -1 และ 1.5 ใช้ไม่ได้ |
+| ใช้ `products.priceCents` ที่อ่านจาก DB | แม้ผู้ใช้ส่งราคามา ระบบยังใช้ราคาสินค้าในฐานข้อมูล |
+| เก็บ `productNameSnapshot` และ `unitPriceCents` | เมื่อร้านเปลี่ยนชื่อหรือราคา คำสั่งซื้อเดิมยังเก็บค่าตอนสั่ง |
+| order เริ่มเป็น `pending` | บันทึกคำสั่งซื้อและรายการสินค้าครบทั้งคู่ หรือย้อนกลับทั้งคู่ |
+
+#### ใครยกเลิกได้ และสถานะใดเปลี่ยนได้
+
+| กฎ | ผลที่ต้องเห็น |
+| --- | --- |
+| อ่าน/ยกเลิกต้องตรวจ owner | actor คนอื่นอ่านหรือยกเลิกไม่ได้และสถานะไม่เปลี่ยน |
+| เจ้าของยกเลิกได้เฉพาะ `pending` | `pending` เปลี่ยนเป็น `cancelled`; `confirmed` และ `cancelled` ยกเลิกไม่ได้ |
+
+Action 1
+
+สร้างไฟล์ `docs/microservices/week8-order-rules.md` โค๊ดจาก `speaker notes`  
+โจทย์: ระบุว่าคำสั่งซื้อควรสำเร็จหรือถูกปฏิเสธในแต่ละกรณี ก่อนเริ่มเขียนโค้ด  
+ต้องมี: อย่างน้อย 8 กรณี แต่ละกรณีระบุข้อมูลเข้า ผลที่คาด และข้อมูลที่ห้ามถูกบันทึก  
+ข้อมูลที่ใช้: กฎหน้า 9–11 และข้อมูลสินค้าตัวอย่างจากผู้สอน  
+
+ปัญหาใน Action 1
+คิด Case ไปเขียนไม่ออก ก็เลยใช้รายละเอียดจากกฏที่ให้ ได้มา 9 Case
+1. สั่งซื้อสำเร็จ
+2. quantity = 5
+3. quantity เป็น 0 หรือไม่ในอยู่กฏ/ไม่เป็นจำนวนเต็ม
+4. ไม่พบสินค้าในฐานข้อมูล
+5. ราคาสินค้าในฐานข้อมูลเปลี่ยนหลังสั่งซื้อ
+6. บันทึกรายการสินค้าล้มเหลวระหว่าง transaction
+7. เจ้าของยกเลิกคำสั่งซื้อสถานะ `pending`
+8. เจ้าของยกเลิกคำสั่งซื้อสถานะ `confirmed` หรือ `cancelled`
+9. actor คนอื่นอ่านหรือยกเลิกคำสั่งซื้อ
+
+และ ไม่เข้าใจว่ามันจะบันทึกยังไงในหัวข้อ Transaction boundary  
+ก็เลยไปหาดูในสไลด์ว่ามันทำยังไงก็ได้รู้ว่ามันต้องอยู่ใน สถานะ `pending`  
+ถึงจะเริ่มการบันทึกได้ แล้วก็ไม่เข้าใจว่ามันแยกราคากันยังไง ถ้ามันราคาเดิม 10  
+บาทแล้วอัพเดทราคา 20 บาทลูกค้าที่กดก่อน 20 บาททำไมถึงได้ 10 บาทอยู่  
+ตอนนี้เข้าใจแล้วว่า ตอนลูกค้ากดสั่งซื้อ ระบบจะคัดลอกราคาในขณะนั้น (10 บาท)  
+ไปบันทึกไว้ในรายการคำสั่งซื้อ เมื่อเจ้าของเปลี่ยนราคาเป็น 20 บาท  
+ระบบจะแก้เฉพาะราคาในข้อมูลสินค้า ไม่ได้แก้ราคาในคำสั่งซื้อเก่า  
+ลูกค้าที่สั่งก่อนจึงยังจ่าย 10 บาท ส่วนคนที่สั่งหลังจากนั้นจ่าย 20 บาท  
+
+Action 2
+
+โจทย์: นำกฎจาก Action 1 มาพัฒนา service สร้างและยกเลิกคำสั่งซื้อ  
+ต้องทำ: เพิ่มตาราง orders และ order_items สร้าง service, tests และ migration  
+ส่ง: schema.ts, orders.ts, orders.test.ts และไฟล์ migration ที่สร้าง พร้อม diff   
+
+ปัญหาใน Action 2
+Ai ไม่เพิ่มโค๊ดเข้ามาให้เพราะใช้ prompt จาก speaker note หน้า 21
+
+```
+Prompt ตัวอย่าง:
+Implement only microservices/src/orders.ts and microservices/test/orders.test.ts using docs/microservices/week8-order-rules.md and the existing schema. Do not change products, auth, routes, dependencies, lockfiles, migrations, or files outside scope. createOrder inserts the pending order, then reads product name and price and writes the snapshot item inside one transaction. Missing product or insert failure rolls back the order and leaves no order. cancelOrder checks actor ownership and only permits pending. Never accept ownerId, price, or product name from user input. Add tests for acceptance cases. Report changed files and tests not run.
+```
+
+ตรง
+"Implement only microservices/src/orders.ts and microservices/test/orders.test.ts ... `Do not change` products, auth, routes, dependencies, lockfiles, migrations, or files outside scope."
+
+ไฟล์ `\microservices\src\db\schema.ts` อยู่นอกขอบเขตที่อนุญาตให้แก้ Ai จึงไม่กล้าแก้ไฟล์นั้นโดยพลการ
+
+สรุป
+
+ไฟล์ที่เพิ่มและแก้ไข
+แก้ไข:
+`microservices/src/db/schema.ts` — เพิ่มตาราง orders และ orderItems (order_items) โดยไม่แก้ตาราง products
+`microservices/drizzle/meta/_journal.json` — อัปเดตประวัติ migration จากคำสั่ง bun run db:generate
+
+เพิ่มใหม่:
+`microservices/drizzle/0002_amused_venom.sql` (และ `microservices/drizzle/meta/0002_snapshot.json`) — ไฟล์ SQL migration สำหรับสร้างตาราง orders และ order_items
+`microservices/src/orders.ts` — service สำหรับสร้าง อ่าน และยกเลิกคำสั่งซื้อ
+
+| ฟังก์ชัน | หน้าที่ |
+| --- | --- |
+| `createOrder` | ตรวจข้อมูล แล้วสร้างออเดอร์ `pending` พร้อม snapshot ชื่อและราคาใน transaction เดียว (พลาดจะ rollback ทั้งหมด) |
+| `getOrder` | ดูออเดอร์และรายการสินค้า (เฉพาะเจ้าของ) |
+| `cancelOrder` | ยกเลิกออเดอร์ (เฉพาะเจ้าของ และสถานะ `pending`) |
+
+**ตัวช่วยภายใน**
+
+| ชื่อ | หน้าที่ |
+| --- | --- |
+| `OrderError` | error พร้อมรหัสบอกสาเหตุ |
+| `requireNonEmptyString` | ห้ามเป็นค่าว่าง และตัดช่องว่างหัวท้าย |
+| `validateQuantity` | จำนวนต้องเป็นจำนวนเต็ม `1-5` |
+| `buildOrderSummary` | จัดรูปผลลัพธ์และคำนวณ `totalCents` |
+
+`microservices/test/orders.test.ts` — ชุดทดสอบ 12 เคสตามกฎใน week8-order-rules.md (ผ่านครบทั้ง 12 เคส และ bun run check ผ่าน 35/35)
+
+```bash
+ชุดทดสอบทั้ง 12 เคสใน orders.test.ts:
+
+Case 1 (สั่งซื้อสำเร็จ): สั่ง pen-01 จำนวน 2 ชิ้น -> สร้างคำสั่งซื้อสถานะ pending, unitPriceCents = 12900, totalCents = 25800 และบันทึกลง DB ครบทั้ง orders และ order_items
+Case 2 (ขอบเขตล่าง quantity = 1): สั่ง 1 ชิ้นสำเร็จ ได้ totalCents = 12900
+Case 3 (ขอบเขตบน quantity = 5): สั่ง 5 ชิ้นสำเร็จ ได้ totalCents = 64500
+Case 4 (ปฏิเสธ quantity ผิดกติกา): ทดสอบ 0, 6, -1, 1.5, NaN -> โยน INVALID_QUANTITY และไม่บันทึกข้อมูลลง DB
+Case 5 (ไม่พบสินค้าใน DB): สั่ง unknown-99 -> โยน PRODUCT_NOT_FOUND และ rollback ไม่เหลือคำสั่งซื้อค้างใน DB
+Case 6 (ไม่รับข้อมูลปลอมจาก client): ส่ง ownerId, ราคา, ชื่อสินค้า และ status ปลอมมาใน input -> ระบบเมินค่าเหล่านั้น ใช้ actorId และราคา/ชื่อจาก DB ตามเดิม
+Case 7 (snapshot ไม่เปลี่ยนเมื่อสินค้าแก้ราคา/ชื่อ): สั่ง pen-01 แล้วแก้ชื่อและราคาใน products เป็น 14900 -> คำสั่งซื้อเดิมยังเก็บชื่อเดิมและ unitPriceCents = 12900
+Case 8 (rollback เมื่อ order_items insert ล้มเหลว): จำลอง trigger ให้ insert order_items error -> ระบบ rollback ทั้ง transaction ไม่เหลือแถวค้างใน orders และ order_items
+Case 9 (เจ้าของยกเลิก pending สำเร็จ): เจ้าของสั่ง cancelOrder ที่สถานะ pending -> สถานะเปลี่ยนเป็น cancelled
+Case 10 (ห้ามยกเลิก confirmed หรือ cancelled): เจ้าของพยายามยกเลิกคำสั่งซื้อที่ confirmed หรือ cancelled แล้ว -> โยน INVALID_STATE_TRANSITION และสถานะเดิมไม่เปลี่ยน
+Case 11 (actor คนอื่นอ่าน/ยกเลิกไม่ได้): buyer-02 พยายาม getOrder หรือ cancelOrder ของ buyer-01 -> โยน FORBIDDEN และสถานะคำสั่งซื้อยังเป็น pending
+Validation & Not Found เพิ่มเติม: ตรวจ getOrder/cancelOrder กับ orderId ที่ไม่มีอยู่จริง (ORDER_NOT_FOUND) และตรวจ actorId หรือ productId ที่เป็นค่าว่าง (INVALID_INPUT)
+```
+
+Action 3
+
+โจทย์: ตรวจ service คำสั่งซื้อจาก Action 2 และบันทึกผลที่ตรวจซ้ำได้  
+ต้องทำ: รัน tests ตรวจราคา เจ้าของ สถานะ และ rollback แล้วบันทึกผลจริง  
+ส่ง: docs/microservices/week8-checkpoint-record.md  
+ผ่านเมื่อ: tests ที่กำหนดผ่าน กรณีถูกปฏิเสธไม่เปลี่ยนข้อมูล และอธิบายผลได้  
+
+แค่บันทึกผลจาก Action 2
